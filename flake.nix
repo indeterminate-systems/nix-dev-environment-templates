@@ -314,6 +314,11 @@
             description = "Lean 4 development environment";
           };
 
+          lokoxomega = {
+            path = ./lokoxomega;
+            description = "LOKOxOMEGA development environment: Rust pinned by rust-toolchain.toml, dependency auditing, Nickel and Nix tooling";
+          };
+
           nickel = {
             path = ./nickel;
             description = "Nickel development environment";
@@ -462,6 +467,11 @@
           typst = {
             path = ./typst;
             description = "Typst development environment";
+          };
+
+          vic = {
+            path = ./vic;
+            description = "Development environment for Vic's Yen and Vix: Nix tooling, Yen's Lean verifier, docs and secrets";
           };
 
           vlang = {
