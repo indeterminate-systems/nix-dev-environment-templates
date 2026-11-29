@@ -1,0 +1,9 @@
+# The one Rust toolchain for LOKOxOMEGA. The Nix shell (shell.nix) reads the
+# version and components from this file, and so does rustup for anyone outside
+# Nix, so both get the same compiler. To move to a new release, change
+# `channel` here and the manifest hash in shell.nix (build once and copy the
+# hash from the error).
+[toolchain]
+channel = "1.100.1"
+components = ["rustc", "cargo", "clippy", "rustfmt", "rust-src", "rust-analyzer"]
+profile = "minimal"

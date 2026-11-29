@@ -1,0 +1,25 @@
+{
+  "pins": {
+    "nixpkgs": {
+      "type": "Channel",
+      "name": "nixos-unstable",
+      "artifact": "nixexprs.tar.xz",
+      "url": "https://releases.nixos.org/nixos/unstable/nixos-27.05pre1131287.78cc855faf43/nixexprs.tar.xz",
+      "hash": "sha256-ezVcMHqgm9JpcUJTp2LqhdBJ52vlvU2Xkl9SobPzJFk="
+    },
+    "yen": {
+      "type": "Git",
+      "repository": {
+        "type": "GitHub",
+        "owner": "vic",
+        "repo": "yen"
+      },
+      "branch": "main",
+      "submodules": false,
+      "revision": "6deb8d7581908224aca8d2709eb1a439d1560213",
+      "url": "https://github.com/vic/yen/archive/6deb8d7581908224aca8d2709eb1a439d1560213.tar.gz",
+      "hash": "sha256-HT5fxxXnJ0mnalsbE4MAPMicP8bT5jZIY6RqyBlqUeg="
+    }
+  },
+  "version": 8
+}

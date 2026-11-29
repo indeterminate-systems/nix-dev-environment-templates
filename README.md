@@ -61,6 +61,7 @@ Once your preferred template has been initialized, you can use the provided shel
 | [Jupyter]                | [`jupyter`](./jupyter/)       |
 | [Kotlin]                 | [`kotlin`](./kotlin/)         |
 | [LaTeX]                  | [`latex`](./latex/)           |
+| LOKOxOMEGA ([Rust] and [Nickel]) | [`lokoxomega`](./lokoxomega/) |
 | [Nickel]                 | [`nickel`](./nickel/)         |
 | [Nim]                    | [`nim`](./nim/)               |
 | [Nix]                    | [`nix`](./nix/)               |
@@ -86,6 +87,7 @@ Once your preferred template has been initialized, you can use the provided shel
 | [SWI-prolog]             | [`swi-prolog`](./swi-prolog/) |
 | [Swift]                  | [`swift`](./swift)            |
 | [Typst]                  | [`typst`](./typst/)           |
+| [Yen] and [Vix] (Vic's Nix stack) | [`vic`](./vic/) |
 | [Vlang]                  | [`vlang`](./vlang/)           |
 | [Zig]                    | [`zig`](./zig/)               |
 
@@ -347,6 +349,16 @@ Everything gstack writes stays in the project and out of git (`.claude/skills/`,
 
 - [Lean]
 
+### [`lokoxomega`](./lokoxomega/)
+
+The environment LOKOxOMEGA is built in, by contributors and agents alike. It works with or without flakes: the shell is defined in `shell.nix`, which `nix-shell` uses with Nixpkgs and fenix pinned by [npins] (`npins/sources.json`; `npins update` moves them), and `flake.nix` passes it the flake's inputs for `nix develop`.
+
+- [Rust] from [fenix], at the exact release in `rust-toolchain.toml` (rustc, [cargo], [Clippy], rustfmt, [rust-analyzer] and the standard library's source). rustup reads the same file, so builds outside Nix use the same compiler. To move to a new release, change `channel` there and the manifest hash in `shell.nix`.
+- Cargo workspace tools: [cargo-nextest], [cargo-edit], cargo-watch, [cargo-hack] (every feature combination) and [cargo-semver-checks] (each crate keeps its own version)
+- Dependency auditing: [cargo-deny] with a starter `deny.toml` (permissive licences only, crates.io only, RustSec advisories including unmaintained crates), [cargo-audit] and [cargo-machete] (unused dependencies)
+- [Nickel] and [nls], for typed configuration
+- Nix tooling: [nixd], [nixfmt], [statix], [deadnix] and [npins]
+
 ### [`nickel`](./nickel/)
 
 - [Nickel], which also formats Nickel code (`nickel format`)
@@ -504,6 +516,20 @@ nickel-embed is pure Rust, so unlike [`go-nickel`](#go-nickel) the interpreter c
   - `nix run .#watch` recompiles it whenever its sources change
   - `nix build` builds it into `result`
 
+### [`vic`](./vic/)
+
+For working on [Yen], Vic's pure-Nix fleet modelling and verification framework, on [Vix], Vic's NixOS fleet built with it, and on fleets of your own. Yen has no dependencies and nothing to install: a fleet takes it as a flake input (`nix flake init -t github:vic/yen` starts one). This shell has the tools around it. Like Yen, it works without flakes: `nix-shell` uses `shell.nix` with Nixpkgs and Yen pinned by [npins], and `nix develop` uses the same file with the flake's inputs.
+
+- `yen-gate [FLAKE]`, the checks Vix's CI runs on a fleet before building anything: `yen.ok`, `yen.errors`, `yen.check.violations` and `yen.undefined`
+- [yen-cert-check], Yen's Lean 4 verifier, which checks a fleet's verdict independently of Nix (`nix eval --json .#yen.check.lean > verdict.json && yen-cert-check verdict.json`), plus [Lean] for working on it
+- Nix tooling both repositories use: [nixd], [nil], [nixfmt], [statix], [deadnix], [nix-unit], [npins], [nh], [Cachix], just and [jq]
+- [Node.js][node] and [pnpm], for the [Starlight] documentation sites both repositories generate from their fleets
+- [actionlint], [shellcheck] and [gh], for the GitHub workflows the fleets generate
+- [sops], [age] and ssh-to-age, for Vix's `sops-secrets` kit
+- [Rust] (cargo, Clippy, rustfmt, [rust-analyzer]), for Vix's tools in `tools/`
+
+Vix's flake asks to use its binary cache, `vix.cachix.org`; accept it, or builds of its hosts start from source. MicroVM guests come from [microvm.nix] through the fleet itself, so the shell doesn't include a hypervisor.
+
 ### [`vlang`](./vlang/)
 
 - [Vlang]
@@ -514,6 +540,8 @@ nickel-embed is pure Rust, so unlike [`go-nickel`](#go-nickel) the interpreter c
 - [LLDB]
 - [ZLS]
 
+[actionlint]: https://github.com/rhysd/actionlint
+[age]: https://age-encryption.org
 [agent skills]: https://agentskills.io/specification
 [agents.md]: https://agents.md
 [boot]: https://boot-clj.com
@@ -524,8 +552,13 @@ nickel-embed is pure Rust, so unlike [`go-nickel`](#go-nickel) the interpreter c
 [cabal]: https://haskell.org/cabal
 [cachix]: https://cachix.org
 [cargo]: https://doc.rust-lang.org/cargo
+[cargo-audit]: https://crates.io/crates/cargo-audit
 [cargo-deny]: https://crates.io/crates/cargo-deny
 [cargo-edit]: https://crates.io/crates/cargo-edit
+[cargo-hack]: https://crates.io/crates/cargo-hack
+[cargo-machete]: https://crates.io/crates/cargo-machete
+[cargo-nextest]: https://nexte.st
+[cargo-semver-checks]: https://crates.io/crates/cargo-semver-checks
 [clang-tools]: https://clang.llvm.org
 [claude code]: https://code.claude.com
 [claude-cloud]: https://code.claude.com/docs/en/claude-code-on-the-web
@@ -540,6 +573,7 @@ nickel-embed is pure Rust, so unlike [`go-nickel`](#go-nickel) the interpreter c
 [csharp]: https://dotnet.microsoft.com/en-us/languages/csharp
 [cue]: https://cuelang.org
 [damon]: https://github.com/hashicorp/damon
+[deadnix]: https://github.com/astro/deadnix
 [deno]: https://deno.com
 [determinate-nix]: https://docs.determinate.systems/determinate-nix
 [dhall]: https://dhall-lang.org
@@ -562,6 +596,7 @@ nickel-embed is pure Rust, so unlike [`go-nickel`](#go-nickel) the interpreter c
 [elm2nix]: https://github.com/cachix/elm2nix
 [fenix]: https://github.com/nix-community/fenix
 [gdb]: https://gnu.org/software/gdb
+[gh]: https://cli.github.com
 [gigalixir]: https://gigalixir.com
 [git]: https://git-scm.com
 [gleam]: https://gleam.run
@@ -598,15 +633,19 @@ nickel-embed is pure Rust, so unlike [`go-nickel`](#go-nickel) the interpreter c
 [lorri]: https://github.com/target/lorri
 [maven]: https://maven.apache.org
 [mermaid-cli]: https://github.com/mermaid-js/mermaid-cli
+[microvm.nix]: https://github.com/microvm-nix/microvm.nix
 [mix]: https://elixir-lang.org/getting-started/mix-otp/introduction-to-mix.html
 [nh]: https://github.com/nix-community/nh
 [nickel]: https://nickel-lang.org
 [nickel-embed]: https://github.com/costacombat/rust-nickel
+[nil]: https://github.com/oxalica/nil
 [nim]: https://nim-lang.org
 [nimble]: https://github.com/nim-lang/nimble
 [niv]: https://github.com/nmattia/niv
 [nix]: https://nixos.org
 [nix-ld]: https://github.com/nix-community/nix-ld
+[nix-unit]: https://github.com/nix-community/nix-unit
+[nixd]: https://github.com/nix-community/nixd
 [nixfmt]: https://github.com/serokell/nixfmt
 [nix-direnv]: https://github.com/nix-community/nix-direnv
 [nls]: https://github.com/nickel-lang/nickel/tree/master/lsp
@@ -615,6 +654,7 @@ nickel-embed is pure Rust, so unlike [`go-nickel`](#go-nickel) the interpreter c
 [nomad]: https://nomadproject.io
 [nomad-autoscaler]: https://github.com/hashicorp/nomad-autoscaler
 [nomad-pack]: https://github.com/hashicorp/nomad-pack
+[npins]: https://github.com/andir/npins
 [npm]: https://npmjs.org
 [ocaml]: https://ocaml.org
 [ocamlformat]: https://github.com/ocaml-ppx/ocamlformat
@@ -642,6 +682,8 @@ nickel-embed is pure Rust, so unlike [`go-nickel`](#go-nickel) the interpreter c
 [rust-analyzer]: https://rust-analyzer.github.io
 [scala]: https://scala-lang.org
 [shellcheck]: https://shellcheck.net
+[sops]: https://github.com/getsops/sops
+[starlight]: https://starlight.astro.build
 [statix]: https://github.com/nerdypepper/statix
 [sbt]: https://scala-sbt.org
 [sourcekit-lsp]: https://github.com/swiftlang/sourcekit-lsp
@@ -662,6 +704,7 @@ nickel-embed is pure Rust, so unlike [`go-nickel`](#go-nickel) the interpreter c
 [vault]: https://vaultproject.io
 [vcpkg]: https://vcpkg.io
 [vcpkg-tool]: https://github.com/microsoft/vcpkg-tool
+[vix]: https://github.com/vic/vix
 [vulnix]: https://github.com/flyingcircusio/vulnix
 [wasm-bindgen-cli]: https://github.com/wasm-bindgen/wasm-bindgen
 [wasm-tools]: https://github.com/bytecodealliance/wasm-tools
@@ -670,5 +713,7 @@ nickel-embed is pure Rust, so unlike [`go-nickel`](#go-nickel) the interpreter c
 [webassembly]: https://webassembly.org
 [yarn]: https://yarnpkg.com
 [vlang]: https://vlang.io
+[yen]: https://yen.oeiuwq.com
+[yen-cert-check]: https://github.com/vic/yen/tree/main/lean
 [zig]: https://ziglang.org
 [zls]: https://github.com/zigtools/zls
