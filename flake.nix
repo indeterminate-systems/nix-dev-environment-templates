@@ -24,18 +24,29 @@
         );
     in
     {
+      lib.justTools = import ./just/tools.nix;
+
       devShells = forEachSupportedSystem (
         { pkgs, system }:
         {
+          compose = pkgs.mkShellNoCC {
+            inherit (self.lib.justTools { inherit pkgs; }) packages shellHook;
+          };
+
           default =
             let
               getSystem = "SYSTEM=$(nix eval --impure --raw --expr 'builtins.currentSystem')";
               # Directories without a flake.nix (like organist/) are skipped
               forEachDir = exec: ''
+                catalog="path:$PWD"
                 for dir in */; do
                   [ -f "''${dir}flake.nix" ] || continue
                   (
                     cd "''${dir}"
+                    flake_args=()
+                    if [ "$dir" = jjoshd/ ]; then
+                      flake_args=(--override-input catalog "$catalog" --override-input vic "$catalog/vic" --no-write-lock-file)
+                    fi
 
                     ${exec}
                   )
@@ -53,19 +64,20 @@
                 };
             in
             pkgs.mkShellNoCC {
+              inputsFrom = [ self.devShells.${system}.compose ];
               packages = with pkgs; [
                 (script "build" [ ] ''
                   ${getSystem}
 
                   ${forEachDir ''
                     echo "building ''${dir}"
-                    nix build ".#devShells.''${SYSTEM}.default"
+                    nix build "''${flake_args[@]}" "path:.#devShells.''${SYSTEM}.default"
                   ''}
                 '')
                 (script "check" [ nixfmt ] (forEachDir ''
                   echo "checking ''${dir}"
-                  nix flake check --all-systems --no-build
-                  nix develop --command which nixfmt
+                  nix flake check "''${flake_args[@]}" --all-systems --no-build path:.
+                  nix develop "''${flake_args[@]}" path:. --command which nixfmt
                 ''))
                 (script "format" [ nixfmt ] ''
                   git ls-files '*.nix' | xargs nix fmt
@@ -196,6 +208,21 @@
           johnny-decimal = {
             path = ./johnny-decimal;
             description = "Johnny Decimal development environment";
+          };
+
+          jjoshd = {
+            path = ./jjoshd;
+            description = "Johnny.Decimal monorepo with Jujutsu, Josh, Yen, and Gebed";
+          };
+
+          just = {
+            path = ./just;
+            description = "Just workflows for composing Nix and Johnny.Decimal projects";
+          };
+
+          vic = {
+            path = ./vic;
+            description = "Vic's Yen, Gebed, and Jujutsu tooling";
           };
 
           jupyter = {

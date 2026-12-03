@@ -536,3 +536,32 @@ It comes in layers, each usable without the ones after it:
 [vlang]: https://vlang.io
 [zig]: https://ziglang.org
 [zls]: https://github.com/zigtools/zls
+
+## Compose templates and Johnny.Decimal projects
+
+Enter this catalog with `nix develop path:.`. The shell lists the available Just recipes on entry. Set `DEV_WELCOME=0` for a quiet shell, or run `just versions` for tool versions.
+
+```sh
+just compose ./project './#python'
+just compose ./workspace 'api::./#go' 'web::./#node'
+```
+
+Use `subdirectory::template-reference` to keep templates with overlapping files in separate directories. References without a prefix merge at the destination root. The composer reports file collisions before copying into the destination.
+
+### Johnny.Decimal monorepo
+
+```sh
+catalog="$PWD"
+nix flake new ~/projects -t "path:$catalog#jjoshd"
+cd ~/projects
+nix develop path:. --override-input catalog "path:$catalog" --override-input vic "path:$catalog/vic"
+just init
+just new 11 'Example service' 'yen#minimal'
+just check '10-19 Projects/11 Projects/11.11 Example service'
+```
+
+The local overrides select this checkout. Set `DVT_CATALOG` to the absolute checkout path in your shell to use the same inputs with direnv. Generated flakes default to the published catalog and its `vic` subflake. Once those inputs are available, `direnv allow` loads the monorepo shell. The Vic flake follows Vix's Yen, Gebed, jjui, and beads-rust pins and exposes Yen's templates plus packages for Vic's jjui themes and Neovim plugin.
+
+`just init` creates a colocated JJ/Git repository and a local JD config with category `11`. JD allocates the ID and resolves its folder. Use `just provision ID TEMPLATE...` to apply templates to an existing ID. For a Yen flake, `just check DIRECTORY` verifies the JD address and runs the flake checks. For a non-flake declaration, pass its entry file as the second argument if it differs from `default.nix`.
+
+Run `direnv allow` from a provisioned directory to load its `.dev/flake.nix` and any environment supplied by the source template. The directory belongs to the monorepo's JJ working copy. Once its files are present on a Git branch, run `just view ID MONOREPO-URL DESTINATION BRANCH` to clone a Josh projection and attach JJ to that checkout. Pass the bookmark name, such as `main`, when projecting directly from a colocated JJ repository. Use Josh to fetch and push the filtered Git history.
