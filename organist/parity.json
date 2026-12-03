@@ -7,6 +7,7 @@
       "original": "nickel",
       "smoke": [
         "nickel --version",
+        "json-schema-to-nickel --version",
         "echo \"CC=${CC:-unset}\""
       ]
     },
@@ -34,9 +35,14 @@
       "smoke": [
         "elixir --version | tail -n 1",
         "mix --version | tail -n 1",
+        "erl -noshell -eval 'io:format(\"~s~n\", [erlang:system_info(otp_release)]), halt().'",
         "command -v git node inotifywait gigalixir notify-send | xargs -n 1 basename",
         "echo \"CC=${CC:-unset}\""
       ]
+    },
+    "compose": {
+      "_comment": "The organist template, merging the python and nickel modules",
+      "composes": ["python", "nickel"]
     },
     "johnny-decimal": {
       "original": "johnny-decimal",

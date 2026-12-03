@@ -1323,6 +1323,10 @@
           "vix",
           "nixpkgs"
         ],
+        "skills": [
+          "vix",
+          "skills"
+        ],
         "vix": "vix",
         "yen": [
           "vix",

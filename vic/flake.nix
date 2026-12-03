@@ -4,6 +4,7 @@
   inputs = {
     vix.url = "github:vic/vix";
     nixpkgs.follows = "vix/nixpkgs";
+    skills.follows = "vix/skills";
     yen.follows = "vix/yen";
     gebed.follows = "vix/gebed";
     jjui.follows = "vix/jjui";
@@ -24,6 +25,7 @@
       nixpkgs,
       vix,
       yen,
+      skills,
       gebed,
       jjui,
       llm-agents,
@@ -39,7 +41,7 @@
     in
     {
       lib = {
-        inherit vix yen;
+        inherit vix yen skills;
         nixpkgs = eachSystem (system: nixpkgs.legacyPackages.${system});
       };
       templates = yen.templates;
@@ -70,10 +72,11 @@
         let
           pkgs = nixpkgs.legacyPackages.${system};
           tools = self.packages.${system};
+          yenShell = import ./shell.nix { inherit pkgs system yen; };
         in
         {
-          default = pkgs.mkShellNoCC {
-            packages = [
+          default = yenShell.overrideAttrs (old: {
+            nativeBuildInputs = old.nativeBuildInputs ++ [
               pkgs.git
               pkgs.jujutsu
               pkgs.jj-fzf
@@ -81,9 +84,8 @@
               llm-agents.packages.${system}.beads-rust
               tools.gebed
               tools.jjui
-              pkgs.nixfmt
             ];
-          };
+          });
         }
       );
 

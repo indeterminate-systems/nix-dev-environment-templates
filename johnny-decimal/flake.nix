@@ -95,6 +95,8 @@
           default = pkgs.mkShellNoCC {
             packages = [
               self.packages.${system}.default # jd: find, create and move IDs
+              (pkgs.callPackage ./pkgs/wattlebird-generator.nix { })
+              (pkgs.callPackage ./pkgs/jdexmd.nix { })
               pkgs.jdd # Johnny Decimal daemon: files new documents into the right folder by name
               pkgs.nickel # evaluates system.ncl
               pkgs.nushell # nu/jd.nu: `use nu/jd.nu` in nu

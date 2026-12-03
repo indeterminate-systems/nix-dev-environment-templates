@@ -10,7 +10,7 @@
   };
 
   outputs =
-    { self, ... }@inputs:
+    inputs:
 
     let
       supportedSystems = [
@@ -18,6 +18,7 @@
         "aarch64-linux"
         "aarch64-darwin"
       ];
+
       forEachSupportedSystem =
         f:
         inputs.nixpkgs.lib.genAttrs supportedSystems (
@@ -61,7 +62,7 @@
               cargo-edit
               cargo-watch
               rust-analyzer
-              self.formatter.${system}
+              inputs.self.formatter.${system}
             ];
 
             env = {
@@ -72,6 +73,6 @@
         }
       );
 
-      formatter = forEachSupportedSystem ({ pkgs, ... }: pkgs.nixfmt);
+      formatter = forEachSupportedSystem ({ pkgs, ... }: pkgs.nixfmt-tree);
     };
 }
