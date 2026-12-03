@@ -4,7 +4,7 @@
   inputs.nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0.1"; # unstable Nixpkgs
 
   outputs =
-    { self, ... }@inputs:
+    inputs:
 
     let
       supportedSystems = [
@@ -12,15 +12,14 @@
         "aarch64-linux"
         "aarch64-darwin"
       ];
+
       forEachSupportedSystem =
         f:
         inputs.nixpkgs.lib.genAttrs supportedSystems (
           system:
           f {
             inherit system;
-            pkgs = import inputs.nixpkgs {
-              inherit system;
-            };
+            pkgs = import inputs.nixpkgs { inherit system; };
           }
         );
     in
@@ -33,12 +32,12 @@
               zig
               zls
               lldb
-              self.formatter.${system}
+              inputs.self.formatter.${system}
             ];
           };
         }
       );
 
-      formatter = forEachSupportedSystem ({ pkgs, ... }: pkgs.nixfmt);
+      formatter = forEachSupportedSystem ({ pkgs, ... }: pkgs.nixfmt-tree);
     };
 }

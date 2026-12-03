@@ -1,11 +1,21 @@
 {
   description = "Ready-made templates for easily creating flake-driven environments";
 
-  inputs.nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0.1";
+  inputs = {
+    nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0.1";
+
+    # Inputs supplied to the templates when running checks
+    templates-nixpkgs.follows = "nixpkgs";
+    templates-fenix = {
+      url = "https://flakehub.com/f/nix-community/fenix/0.1";
+      inputs.nixpkgs.follows = "templates-nixpkgs";
+    };
+  };
 
   outputs =
-    { self, ... }@inputs:
+    inputs:
     let
+      inherit (inputs) self;
       inherit (inputs.nixpkgs) lib;
 
       supportedSystems = [
@@ -22,17 +32,48 @@
             pkgs = import inputs.nixpkgs { inherit system; };
           }
         );
+      # Templates with extra inputs use their own flakes in the fork’s check script.
+      templateDirs = builtins.attrNames (
+        lib.filterAttrs (
+          name: type:
+          type == "directory"
+          && builtins.pathExists (./. + "/${name}/flake.nix")
+          && lib.all (input: builtins.hasAttr "templates-${input}" inputs) (
+            builtins.attrNames ((import (./. + "/${name}/flake.nix")).inputs or { })
+          )
+        ) (builtins.readDir ./.)
+      );
+
+      # Template flakes have no lock files, so evaluate their outputs with inputs pinned by this
+      # flake's lock file instead of resolving them
+      loadTemplate =
+        dir:
+        let
+          flake = import (./. + "/${dir}/flake.nix");
+          templateInputs = builtins.mapAttrs (name: _: inputs."templates-${name}") (flake.inputs or { });
+          self = flake.outputs (templateInputs // { inherit self; }) // {
+            outPath = ./. + "/${dir}";
+          };
+        in
+        self;
     in
     {
+      lib.justTools = import ./just/tools.nix;
+
       devShells = forEachSupportedSystem (
         { pkgs, system }:
         {
+          compose = pkgs.mkShellNoCC {
+            inherit (self.lib.justTools { inherit pkgs; }) packages shellHook;
+          };
+
           default =
             let
               getSystem = "SYSTEM=$(nix eval --impure --raw --expr 'builtins.currentSystem')";
               # Runs `exec` in each directory given as an argument (`check rust go`),
               # or in every directory with a flake.nix when there are none
               forEachDir = exec: ''
+                catalog="path:$PWD"
                 dirs=("$@")
                 if [ "''${#dirs[@]}" -eq 0 ]; then
                   for dir in */; do
@@ -45,6 +86,10 @@
                 for dir in "''${dirs[@]}"; do
                   (
                     cd "''${dir}"
+                    flake_args=()
+                    if [ "$dir" = jjoshd ]; then
+                      flake_args=(--override-input catalog "$catalog" --override-input vic "$catalog/vic" --no-write-lock-file)
+                    fi
 
                     ${exec}
                   )
@@ -62,19 +107,20 @@
                 };
             in
             pkgs.mkShellNoCC {
+              inputsFrom = [ self.devShells.${system}.compose ];
               packages = with pkgs; [
                 (script "build" [ ] ''
                   ${getSystem}
 
                   ${forEachDir ''
                     echo "building ''${dir}"
-                    nix build ".#devShells.''${SYSTEM}.default"
+                    nix build "''${flake_args[@]}" "path:.#devShells.''${SYSTEM}.default"
                   ''}
                 '')
                 (script "check" [ nixfmt ] (forEachDir ''
                   echo "checking ''${dir}"
-                  nix flake check --all-systems --no-build
-                  nix develop --command which nixfmt
+                  nix flake check "''${flake_args[@]}" --all-systems --no-build path:.
+                  nix develop "''${flake_args[@]}" path:. --command bash -c 'command -v nixfmt || command -v treefmt'
                 ''))
                 (script "format" [ nixfmt ] ''
                   git ls-files '*.nix' | xargs nix fmt
@@ -150,6 +196,53 @@
               ];
             };
         }
+      );
+
+      checks = forEachSupportedSystem (
+        { pkgs, system }:
+        {
+          formatting =
+            pkgs.runCommand "check-formatting"
+              {
+                nativeBuildInputs = [ inputs.self.formatter.${system} ];
+                src = lib.fileset.toSource {
+                  root = ./.;
+                  fileset = lib.fileset.fileFilter (file: file.hasExt "nix") ./.;
+                };
+              }
+              ''
+                cp -r --no-preserve=mode "$src" src
+                find src -name '*.nix' -type f -print0 | xargs -0 nixfmt --check
+                touch "$out"
+              '';
+        }
+        // lib.listToAttrs (
+          map (
+            dir:
+            let
+              template = loadTemplate dir;
+              shell = template.devShells.${system}.default;
+
+              # Every derivation the template outputs for this system, so that evaluation errors
+              # anywhere in the template fail the check
+              outputs =
+                lib.attrValues template.devShells.${system}
+                ++ lib.optional (template ? formatter) template.formatter.${system};
+            in
+            lib.nameValuePair "template-${dir}" (
+              builtins.deepSeq (map (drv: drv.drvPath) outputs) (
+                pkgs.runCommand "check-template-${dir}" { } ''
+                  export PATH="${lib.makeBinPath (shell.nativeBuildInputs ++ shell.buildInputs)}:$PATH"
+                  if ! command -v treefmt > /dev/null && ! command -v nixfmt > /dev/null; then
+                    echo "the ${dir} dev shell doesn't provide a Nix formatter"
+                    exit 1
+                  fi
+                  echo ${shell} > "$out"
+                ''
+              )
+            )
+          ) templateDirs
+        )
       );
 
       formatter = forEachSupportedSystem ({ pkgs, ... }: pkgs.nixfmt);
@@ -289,6 +382,11 @@
             description = "Java development environment";
           };
 
+          jjoshd = {
+            path = ./jjoshd;
+            description = "Johnny.Decimal monorepo with Jujutsu, Josh, Yen, and Gebed";
+          };
+
           johnny-decimal = {
             path = ./johnny-decimal;
             description = "Johnny Decimal development environment";
@@ -297,6 +395,11 @@
           jupyter = {
             path = ./jupyter;
             description = "Jupyter development environment";
+          };
+
+          just = {
+            path = ./just;
+            description = "Just workflows for composing Nix and Johnny.Decimal projects";
           };
 
           kotlin = {
@@ -372,6 +475,11 @@
           organist-java = {
             path = ./organist/java;
             description = "Java development environment, defined with Organist";
+          };
+
+          organist-johnny-decimal = {
+            path = ./organist/johnny-decimal;
+            description = "Johnny Decimal development environment, defined with Organist";
           };
 
           organist-nickel = {

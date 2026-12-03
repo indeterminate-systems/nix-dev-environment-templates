@@ -1,49 +1,94 @@
 {
-  description = "A Nix-flake-based development environment for Vic's Yen and Vix: Nix tooling, Yen's Lean verifier, docs and secrets";
+  description = "Vic's Yen, Gebed, and Jujutsu tooling";
 
   inputs = {
-    nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0.1"; # unstable Nixpkgs
-    # Only the source: the shell builds Yen's verifier from its lean/
-    # directory with this flake's Nixpkgs
-    yen = {
-      url = "github:vic/yen";
+    vix.url = "github:vic/vix";
+    nixpkgs.follows = "vix/nixpkgs";
+    skills.follows = "vix/skills";
+    yen.follows = "vix/yen";
+    gebed.follows = "vix/gebed";
+    jjui.follows = "vix/jjui";
+    llm-agents.follows = "vix/llm-agents";
+    jj-themes = {
+      url = "github:vic/tinted-jjui";
+      flake = false;
+    };
+    jj-nvim = {
+      url = "github:vic/jj.nvim";
       flake = false;
     };
   };
 
   outputs =
-    { self, ... }@inputs:
-
+    {
+      self,
+      nixpkgs,
+      vix,
+      yen,
+      skills,
+      gebed,
+      jjui,
+      llm-agents,
+      jj-themes,
+      jj-nvim,
+    }:
     let
-      supportedSystems = [
+      eachSystem = nixpkgs.lib.genAttrs [
         "x86_64-linux"
         "aarch64-linux"
         "aarch64-darwin"
       ];
-      forEachSupportedSystem =
-        f:
-        inputs.nixpkgs.lib.genAttrs supportedSystems (
-          system:
-          f {
-            inherit system;
-            pkgs = import inputs.nixpkgs { inherit system; };
-          }
-        );
     in
     {
-      devShells = forEachSupportedSystem (
-        { pkgs, system }:
+      lib = {
+        inherit vix yen skills;
+        nixpkgs = eachSystem (system: nixpkgs.legacyPackages.${system});
+      };
+      templates = yen.templates;
+
+      packages = eachSystem (
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+        in
         {
-          # The shell is defined in shell.nix, so it also works without
-          # flakes; here it gets this flake's inputs instead of npins
-          # (nixfmt, the formatter, is in its packages)
-          default = import ./shell.nix {
-            inherit pkgs system;
-            inherit (inputs) yen;
+          inherit (pkgs) josh;
+          gebed = gebed.packages.${system}.default;
+          jjui = jjui.packages.${system}.jjui;
+          jj-themes = pkgs.runCommand "vic-jjui-themes" { } ''
+            mkdir -p "$out/share/jjui"
+            cp -r ${jj-themes}/themes "$out/share/jjui/themes"
+          '';
+          jj-nvim = pkgs.vimUtils.buildVimPlugin {
+            pname = "jj.nvim";
+            version = jj-nvim.shortRev;
+            src = jj-nvim;
           };
         }
       );
 
-      formatter = forEachSupportedSystem ({ pkgs, ... }: pkgs.nixfmt);
+      devShells = eachSystem (
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+          tools = self.packages.${system};
+          yenShell = import ./shell.nix { inherit pkgs system yen; };
+        in
+        {
+          default = yenShell.overrideAttrs (old: {
+            nativeBuildInputs = old.nativeBuildInputs ++ [
+              pkgs.git
+              pkgs.jujutsu
+              pkgs.jj-fzf
+              tools.josh
+              llm-agents.packages.${system}.beads-rust
+              tools.gebed
+              tools.jjui
+            ];
+          });
+        }
+      );
+
+      formatter = eachSystem (system: nixpkgs.legacyPackages.${system}.nixfmt);
     };
 }

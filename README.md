@@ -121,12 +121,13 @@ curl -sL https://github.com/bahiamovementcenter/nix-dev-environment-templates/ar
 
 ## Organist templates
 
-The [`organist`](./organist/) directory has versions of four templates defined with [Organist], which describes the development shell in [Nickel] (`project.ncl`) instead of Nix:
+The [`organist`](./organist/) directory has versions of five templates defined with [Organist], which describes the development shell in [Nickel] (`project.ncl`) instead of Nix:
 
 | Language/framework/tool | Template                                     | Ported from               |
 | :---------------------- | :------------------------------------------- | :------------------------ |
 | [Elixir]                | [`organist-elixir`](./organist/elixir/)      | [`elixir`](./elixir/)     |
 | [Java]                  | [`organist-java`](./organist/java/)          | [`java`](./java/)         |
+| [Johnny Decimal][jd]    | [`organist-johnny-decimal`](./organist/johnny-decimal/) | [`johnny-decimal`](./johnny-decimal/) |
 | [Nickel]                | [`organist-nickel`](./organist/nickel/)      | [`nickel`](./nickel/)     |
 | [Python]                | [`organist-python`](./organist/python/)      | [`python`](./python/)     |
 
@@ -163,7 +164,7 @@ nix develop --command check-organist          # all templates
 nix develop --command check-organist java     # just one
 ```
 
-It evaluates both shells against the Nixpkgs revision locked in this repo's `flake.lock` and compares which package provides each command, the shell's variables and functions, and the output of a few commands run in both shells. The commands, and any intended differences, are listed in [`organist/parity.json`](./organist/parity.json). The composed `organist` template is checked against each template it combines: every command they provide must come from the same package, and their smoke tests must give the same output. The check builds the Organist templates from this checkout's modules and packages, not the published ones.
+It evaluates both shells against the Nixpkgs revision locked in this repo's `flake.lock` and compares which package provides each command, the shell's variables and functions, and the output of a few commands run in both shells. The commands, and any intended differences, are listed in [`organist/parity.json`](./organist/parity.json). The composed `organist` template is checked against each template it combines: every command they provide must come from the same package, and their smoke tests must give the same output. The check builds the Organist templates from this checkout's modules and packages, not the published ones. Shared files listed in the parity manifest must stay identical.
 
 ## Packages that aren't in Nixpkgs
 
@@ -325,10 +326,36 @@ Everything gstack writes stays in the project and out of git (`.claude/skills/`,
 
 ### [`johnny-decimal`](./johnny-decimal/)
 
-- [jd][jd-cli], the official Johnny.Decimal command-line tool
+- [jd][jd-cli], the official Johnny.Decimal command-line tool, built by
+  `jd.nix` with the extensions in `extensions/`
 - [jdd]
-- [wattlebird-generator]: `wattlebird-generate` writes a messy fictional business for an agent to file, and `wattlebird-score` scores the result (the answer key goes to `~/.local/state/wattlebird-generator`, out of the agent's reach)
-- [jdexmd], which builds a system's folders, notes and JDex from an outline in a TOML file
+- [wattlebird-generator]
+- [jdexmd]
+- [Nickel] and [Nushell]
+
+It comes in layers, each usable without the ones after it:
+
+1. **Your system in Nickel.** `system.ncl` declares your systems, areas,
+   categories and IDs, and your extensions. The contracts in
+   `nickel/johnny-decimal.ncl` check them against the Johnny.Decimal rules
+   (areas like `10-19`, categories inside their area, `.06`–`.08` left free)
+   and add the standard zeros. `nickel/generated/` holds facts read from the
+   pinned jd: its functions, commands and adapter interface. Regenerate it
+   with `nix run .#generate` after changing jd's revision in `jd.nix`; `nix
+   flake check` fails while it's out of date.
+2. **A Nushell front end.** In `nu`, `use nu/jd.nu` gives `jd` (which can
+   change into folders), `jd ids`, and the commands that work from
+   `system.ncl`: `jd project`, `jd write-config`, `jd scaffold` (creates what's
+   missing, never deletes) and `jd check` (compares it with the disk and with
+   `extensions/`).
+3. **Extensions inside jd.** Every `extensions/*.sh` is loaded by jd before it
+   runs a command: `jd_wrap` wraps one of jd's functions and `jd_command` adds a
+   command (see `jd-ext.sh` and the two examples). Work-package adapters go in
+   `extensions/adapters/{tasks,notes}/`. Other flakes can use the overlay:
+   `pkgs.jd.withExtensions ./dir`. Files must be tracked by git for the flake
+   to see them.
+
+`nix flake check` runs `nu/test.nu`, which tests the three together.
 
 ### [`jupyter`](./jupyter/)
 
@@ -653,6 +680,7 @@ Vix's flake asks to use its binary cache, `vix.cachix.org`; accept it, or builds
 [node2nix]: https://github.com/svanderburg/node2nix
 [nomad]: https://nomadproject.io
 [nomad-autoscaler]: https://github.com/hashicorp/nomad-autoscaler
+[nushell]: https://www.nushell.sh
 [nomad-pack]: https://github.com/hashicorp/nomad-pack
 [npins]: https://github.com/andir/npins
 [npm]: https://npmjs.org
@@ -717,3 +745,32 @@ Vix's flake asks to use its binary cache, `vix.cachix.org`; accept it, or builds
 [yen-cert-check]: https://github.com/vic/yen/tree/main/lean
 [zig]: https://ziglang.org
 [zls]: https://github.com/zigtools/zls
+
+## Compose templates and Johnny.Decimal projects
+
+Enter this catalog with `nix develop path:.`. The shell lists the available Just recipes on entry. Set `DEV_WELCOME=0` for a quiet shell, or run `just versions` for tool versions.
+
+```sh
+just compose ./project './#python'
+just compose ./workspace 'api::./#go' 'web::./#node'
+```
+
+Use `subdirectory::template-reference` to keep templates with overlapping files in separate directories. References without a prefix merge at the destination root. The composer reports file collisions before copying into the destination.
+
+### Johnny.Decimal monorepo
+
+```sh
+catalog="$PWD"
+nix flake new ~/projects -t "path:$catalog#jjoshd"
+cd ~/projects
+nix develop path:. --override-input catalog "path:$catalog" --override-input vic "path:$catalog/vic"
+just init
+just new 11 'Example service' 'yen#minimal'
+just check '10-19 Projects/11 Projects/11.11 Example service'
+```
+
+The local overrides select this checkout. Set `DVT_CATALOG` to the absolute checkout path in your shell to use the same inputs with direnv. Generated flakes default to the published catalog and its `vic` subflake. Once those inputs are available, `direnv allow` loads the monorepo shell. The Vic flake follows Vix's Yen, Gebed, jjui, and beads-rust pins and exposes Vic's skills pin through `lib.skills`, Yen's templates plus packages for Vic's jjui themes and Neovim plugin.
+
+`just init` creates a colocated JJ/Git repository and a local JD config with category `11`. JD allocates the ID and resolves its folder. Use `just provision ID TEMPLATE...` to apply templates to an existing ID. For a Yen flake, `just check DIRECTORY` verifies the JD address and runs the flake checks. For a non-flake declaration, pass its entry file as the second argument if it differs from `default.nix`.
+
+Run `direnv allow` from a provisioned directory to load its `.dev/flake.nix` and any environment supplied by the source template. The directory belongs to the monorepo's JJ working copy. Once its files are present on a Git branch, run `just view ID MONOREPO-URL DESTINATION BRANCH` to clone a Josh projection and attach JJ to that checkout. Pass the bookmark name, such as `main`, when projecting directly from a colocated JJ repository. Use Josh to fetch and push the filtered Git history.

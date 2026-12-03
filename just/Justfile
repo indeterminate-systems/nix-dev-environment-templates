@@ -1,0 +1,50 @@
+set positional-arguments
+set shell := ["bash", "-eu", "-c"]
+
+[default]
+[group('help')]
+help:
+    @just --list
+
+# Show tool versions
+[group('help')]
+versions:
+    @jj --version
+    @josh --version
+    @jd version
+    @just --version
+
+# Apply ordered, non-overlapping Nix flake templates to a directory
+[no-cd]
+[group('templates')]
+compose target +templates:
+    @jjoshd compose "$@"
+
+# Initialize a local JD system and a colocated JJ repository
+[group('johnny-decimal')]
+init:
+    @jjoshd init
+
+# Create a JD ID and provision it from one or more flake templates
+[no-cd]
+[group('johnny-decimal')]
+new category title +templates:
+    @jjoshd new "$@"
+
+# Provision an existing JD ID, including an ID created by an interrupted run
+[no-cd]
+[group('johnny-decimal')]
+provision id +templates:
+    @jjoshd provision "$@"
+
+# Verify that this directory, or a supplied directory, owns its JD ID
+[no-cd]
+[group('johnny-decimal')]
+check directory='.' *yen:
+    @jjoshd check "$@"
+
+# Clone a Josh projection outside the monorepo and colocate it with JJ
+[no-cd]
+[group('johnny-decimal')]
+view id remote destination branch='HEAD':
+    @jjoshd view "$@"

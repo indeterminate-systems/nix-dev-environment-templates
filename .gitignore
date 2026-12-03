@@ -3,3 +3,11 @@ target
 result
 flake.lock
 
+
+# Local Johnny.Decimal state
+/.jd/config.json
+
+# Keep the workflow and Vic template inputs reproducible.
+!/just/flake.lock
+!/just/scoped/.dev/flake.lock
+!/vic/flake.lock

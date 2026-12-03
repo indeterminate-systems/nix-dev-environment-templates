@@ -11,7 +11,7 @@
   };
 
   outputs =
-    { self, ... }@inputs:
+    inputs:
 
     let
       supportedSystems = [
@@ -19,15 +19,14 @@
         "aarch64-linux"
         "aarch64-darwin"
       ];
+
       forEachSupportedSystem =
         f:
         inputs.nixpkgs.lib.genAttrs supportedSystems (
           system:
           f {
             inherit system;
-            pkgs = import inputs.nixpkgs {
-              inherit system;
-            };
+            pkgs = import inputs.nixpkgs { inherit system; };
             typix = inputs.typix.lib.${system};
           }
         );
@@ -86,7 +85,7 @@
             type = "app";
             program = pkgs.lib.getExe (typix.watchTypstProject (typstArgs pkgs));
           };
-          default = self.apps.${pkgs.stdenv.hostPlatform.system}.watch;
+          default = inputs.self.apps.${pkgs.stdenv.hostPlatform.system}.watch;
         }
       );
 
@@ -106,7 +105,7 @@
               [
                 typstyle
                 tinymist
-                self.formatter.${system}
+                inputs.self.formatter.${system}
               ]
               ++ (with typstPackages; [
                 # Typst packages
@@ -115,6 +114,6 @@
         }
       );
 
-      formatter = forEachSupportedSystem ({ pkgs, ... }: pkgs.nixfmt);
+      formatter = forEachSupportedSystem ({ pkgs, ... }: pkgs.nixfmt-tree);
     };
 }
